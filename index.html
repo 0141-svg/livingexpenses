@@ -208,18 +208,30 @@
 </div>
 
 <script>
+    const MAX_PARTTIME_COUNT = 4;
+
+    function toHalfWidthDigits(str) {
+        return String(str ?? "").replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+    }
+
+    function getParttimeCount(data) {
+        const raw = toHalfWidthDigits(data.parttimeCount).trim();
+        const parsed = parseInt(raw, 10);
+        if (!Number.isFinite(parsed) || parsed <= 0) return 0;
+        return Math.min(parsed, MAX_PARTTIME_COUNT);
+    }
+
     // 送金があったかどうかを判定（0, 0円, ０, ０円, なし, 空白 以外なら true）
     function hasMoneySent(data) {
         const raw = String(data.moneySentAmount ?? "").trim();
         if (!raw) return false;
-        const normalized = raw
-            .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+        const normalized = toHalfWidthDigits(raw)
             .replace(/[,、\s]/g, "")
             .replace(/円$/, "");
         return normalized !== "0" && normalized !== "なし";
     }
 
-    // 固定の質問定義（最初に受験番号と英語表記の名前を追加）
+    // 固定の質問定義
     const baseQuestions = [
         // 0. 本人確認（受験番号・英語名）
         {
@@ -266,14 +278,14 @@
             label: "おかねを おくって もらったのは、なん<ruby>日<rt>にち</rt></ruby> ですか？<br><small>れい: 15</small>"
         },
 
-        // 3. アルバイト数
+        // 3. アルバイト数（最大4つ）
         {
             key: "parttimeCount",
-            label: "いままでに した アルバイトの かいすう（<ruby>数<rt>かず</rt></ruby>）を すうじで おしえて ください。<br><small>れい: 0、1、2（していない ばあいは「0」）</small>"
+            label: "いままでに した アルバイトの かいすう（<ruby>数<rt>かず</rt></ruby>）を すうじで おしえて ください（さいだい 4つまで）。<br><small>れい: 0、1、2、3、4（していない ばあいは「0」）</small>"
         }
     ];
 
-    // アルバイトの質問を index (0始まり) ごとに生成
+    // アルバイトの質問を index (0〜3) ごとに生成
     function buildParttimeQuestions(index) {
         const n = index + 1;
         const prefix = `parttime_${n}_`;
@@ -377,13 +389,9 @@
         );
     }
 
-    // 現在の回答（parttimeCount）をもとに全体の質問リストを構築
+    // 現在の回答（parttimeCount：最大4）をもとに全体の質問リストを構築
     function getAllQuestions(data) {
-        const rawCount = String(data.parttimeCount ?? "").trim()
-            .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
-        const parsed = parseInt(rawCount, 10);
-        const count = Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 20) : 0;
-
+        const count = getParttimeCount(data);
         const ptQuestions = [];
         for (let i = 0; i < count; i++) {
             ptQuestions.push(...buildParttimeQuestions(i));
@@ -402,9 +410,9 @@
     let isBusy = false;
 
     const STORAGE_KEYS = {
-        data: "visa_extra_form_data_v2",
-        step: "visa_extra_form_step_v2",
-        history: "visa_extra_form_history_v2"
+        data: "visa_extra_form_data_v3",
+        step: "visa_extra_form_step_v3",
+        history: "visa_extra_form_history_v3"
     };
 
     window.onload = function() {
@@ -547,7 +555,19 @@
         const input = document.getElementById("userInput");
         if (!input || !input.value.trim()) return;
 
-        const val = input.value.trim();
+        let val = input.value.trim();
+        const allQ = getAllQuestions(formData);
+        const q = allQ[currentStep];
+
+        // アルバイト数は最大4つまでに制限
+        if (q && q.key === "parttimeCount") {
+            const normalized = toHalfWidthDigits(val).trim();
+            const parsed = parseInt(normalized, 10);
+            if (Number.isFinite(parsed) && parsed > MAX_PARTTIME_COUNT) {
+                val = String(MAX_PARTTIME_COUNT);
+            }
+        }
+
         appendMessage(escapeHtml(val), "user", currentStep);
         saveAnswer(val);
     }
