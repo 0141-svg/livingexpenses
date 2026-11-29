@@ -219,8 +219,18 @@
         return normalized !== "0" && normalized !== "なし";
     }
 
-    // 固定の質問定義
+    // 固定の質問定義（最初に受験番号と英語表記の名前を追加）
     const baseQuestions = [
+        // 0. 本人確認（受験番号・英語名）
+        {
+            key: "studentId",
+            label: "<ruby>受験番号<rt>じゅけんばんごう</rt></ruby>を おしえて ください。<br><small>れい: 103</small>"
+        },
+        {
+            key: "nameEn",
+            label: "あなたの なまえを アルファベット（えいご ひょうき）で おしえて ください。<br><small>れい: TANAKA TARO</small>"
+        },
+
         // 1. 学費・家族・家賃
         {
             key: "tuitionOneYear",
@@ -388,13 +398,13 @@
 
     let currentStep = 0;
     let formData = {};
-    let stepHistory = []; // { key: string, value: string } の履歴
+    let stepHistory = []; // { step, key } の履歴
     let isBusy = false;
 
     const STORAGE_KEYS = {
-        data: "visa_extra_form_data_v1",
-        step: "visa_extra_form_step_v1",
-        history: "visa_extra_form_history_v1"
+        data: "visa_extra_form_data_v2",
+        step: "visa_extra_form_step_v2",
+        history: "visa_extra_form_history_v2"
     };
 
     window.onload = function() {
