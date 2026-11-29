@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ざいりゅうきかん こうしん しんせい（ビザこうしん・ついかじょうほう）</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: #ffffff;
+            height: 100vh;
+            max-height: 820px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        header {
+            background-color: #1a73e8;
+            color: white;
+            padding: 16px;
+            text-align: center;
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+        header ruby {
+            font-size: 0.9rem;
+            display: block;
+            margin-top: 4px;
+            opacity: 0.92;
+        }
+        .chat-box {
+            flex: 1;
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: #f8f9fa;
+        }
+        .message {
+            max-width: 82%;
+            padding: 12px 16px;
+            border-radius: 16px;
+            font-size: 1rem;
+            line-height: 1.65;
+            word-break: break-word;
+        }
+        .message.bot {
+            background: white;
+            color: #333;
+            align-self: flex-start;
+            border: 1px solid #e0e0e0;
+            border-bottom-left-radius: 4px;
+        }
+        .message.user {
+            background: #1a73e8;
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+        ruby rt {
+            font-size: 0.65em;
+            color: #555;
+        }
+        .bot ruby rt {
+            color: #666;
+        }
+        .user ruby rt {
+            color: #d0e1fd;
+        }
+        .input-area {
+            padding: 12px 16px;
+            background: white;
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .input-row {
+            display: flex;
+            width: 100%;
+            gap: 8px;
+        }
+        .action-row {
+            display: flex;
+            width: 100%;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        input, select {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 1rem;
+            outline: none;
+            min-width: 0;
+        }
+        input:focus, select:focus {
+            border-color: #1a73e8;
+        }
+        button {
+            background-color: #1a73e8;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        button:hover {
+            background-color: #1557b0;
+        }
+        .back-btn {
+            background-color: #ffffff;
+            color: #1a73e8;
+            border: 1px solid #1a73e8;
+            padding: 8px 12px;
+        }
+        .back-btn:hover {
+            background-color: #e8f0fe;
+        }
+        .skip-btn {
+            background-color: #f1f3f4;
+            color: #444;
+            border: 1px solid #dadce0;
+            padding: 8px 14px;
+        }
+        .skip-btn:hover {
+            background-color: #e8eaed;
+        }
+        .progress-wrap {
+            padding: 10px 16px 6px;
+            background: white;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        .progress-text {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            color: #333;
+            margin-bottom: 6px;
+        }
+        .progress-text strong {
+            color: #1a73e8;
+        }
+        .progress-bar {
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: #1a73e8;
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+        .status-msg {
+            font-size: 0.85rem;
+            color: #666;
+            text-align: center;
+            padding: 4px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        ざいりゅうきかん こうしん しんせい（ついかじょうほう）
+        <ruby>在留期間更新申請</ruby>
+    </header>
+
+    <div class="progress-wrap">
+        <div class="progress-text">
+            <span id="progressCount">じゅんびちゅう...</span>
+            <span>のこり <strong id="progressRemain">-</strong> もん</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+    <div id="status" class="status-msg">いちじほぞん（一時保存）が ゆうこう（有効）です</div>
+    <div class="chat-box" id="chatBox"></div>
+
+    <div class="input-area" id="inputArea">
+        <div class="input-row">
+            <input type="text" id="userInput" placeholder="ここに こたえを いれて ください..." autofocus>
+            <button id="sendBtn" onclick="handleSend()">そうしん</button>
+        </div>
+        <div class="action-row">
+            <button type="button" class="skip-btn" onclick="handleSkip()">わからないので スキップ</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 送金があったかどうかを判定（0, 0円, ０, ０円, なし, 空白 以外なら true）
+    function hasMoneySent(data) {
+        const raw = String(data.moneySentAmount ?? "").trim();
+        if (!raw) return false;
+        const normalized = raw
+            .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+            .replace(/[,、\s]/g, "")
+            .replace(/円$/, "");
+        return normalized !== "0" && normalized !== "なし";
+    }
+
+    // 固定の質問定義
+    const baseQuestions = [
+        // 1. 学費・家族・家賃
+        {
+            key: "tuitionOneYear",
+            label: "<ruby>日本語学校<rt>にほんごがっこう</rt></ruby>の 1<ruby>年間<rt>ねんかん</rt></ruby>の <ruby>学費<rt>がくひ</rt></ruby>は いくらですか？<br><small>れい: 750,000円</small>"
+        },
+        {
+            key: "livingFamily",
+            label: "いま いっしょに すんでいる <ruby>家族<rt>かぞく</rt></ruby>を おしえて ください。<br><small>※友だちは いれません。ひとりの ばあいは「なし」と かいて ください（れい: 父、母、兄）</small>"
+        },
+        {
+            key: "rentSelf",
+            label: "アパートの <ruby>家賃<rt>やちん</rt></ruby>で、あなたが はらう <ruby>金額<rt>きんがく</rt></ruby>は いくらですか？<br><small>れい: 35,000円（りょうや ともだちと わける ばあいは あなたのぶん）</small>"
+        },
+
+        // 2. 送金と送金日
+        {
+            key: "moneySentAmount",
+            label: "いまの ビザを もらってから、<ruby>母国<rt>ぼこく</rt></ruby>の <ruby>家族<rt>かぞく</rt></ruby>などに おくって もらった おかねは いくらですか？<br><small>れい: 300,000円（ない ばあいは「0円」と かいて ください）</small>"
+        },
+        {
+            key: "moneySentYear",
+            condition: hasMoneySent,
+            label: "おかねを おくって もらったのは、なん<ruby>年<rt>ねん</rt></ruby> ですか？<br><small>れい: 2025</small>"
+        },
+        {
+            key: "moneySentMonth",
+            condition: hasMoneySent,
+            label: "おかねを おくって もらったのは、なん<ruby>月<rt>がつ</rt></ruby> ですか？<br><small>れい: 4</small>"
+        },
+        {
+            key: "moneySentDay",
+            condition: hasMoneySent,
+            label: "おかねを おくって もらったのは、なん<ruby>日<rt>にち</rt></ruby> ですか？<br><small>れい: 15</small>"
+        },
+
+        // 3. アルバイト数
+        {
+            key: "parttimeCount",
+            label: "いままでに した アルバイトの かいすう（<ruby>数<rt>かず</rt></ruby>）を すうじで おしえて ください。<br><small>れい: 0、1、2（していない ばあいは「0」）</small>"
+        }
+    ];
+
+    // アルバイトの質問を index (0始まり) ごとに生成
+    function buildParttimeQuestions(index) {
+        const n = index + 1;
+        const prefix = `parttime_${n}_`;
+        return [
+            {
+                key: `${prefix}companyName`,
+                label: `【アルバイト ${n}つ目】<ruby>会社<rt>かいしゃ</rt></ruby>の なまえ（または お店の なまえ）を おしえて ください。`
+            },
+            {
+                key: `${prefix}startYear`,
+                label: `【アルバイト ${n}つ目】いつから はじめましたか？【<ruby>年<rt>ねん</rt></ruby>】を すうじで かいて ください。<br><small>れい: 2024</small>`
+            },
+            {
+                key: `${prefix}startMonth`,
+                label: `【アルバイト ${n}つ目】いつから はじめましたか？【<ruby>月<rt>がつ</rt></ruby>】を すうじで かいて ください。<br><small>れい: 5</small>`
+            },
+            {
+                key: `${prefix}startDay`,
+                label: `【アルバイト ${n}つ目】いつから はじめましたか？【<ruby>日<rt>にち</rt></ruby>】を すうじで かいて ください。<br><small>れい: 10</small>`
+            },
+            {
+                key: `${prefix}endYearMonth`,
+                label: `【アルバイト ${n}つ目】いつまで はたらきましたか？（または いまも はたらいていますか？）<br><small>れい: 2025年3月、いまも はたらいている</small>`
+            },
+            {
+                key: `${prefix}address`,
+                label: `【アルバイト ${n}つ目】はたらく ばしょの <ruby>住所<rt>じゅうしょ</rt></ruby>を おしえて ください。`
+            },
+            {
+                key: `${prefix}phone`,
+                label: `【アルバイト ${n}つ目】はたらく ばしょの <ruby>電話番号<rt>でんわばんごう</rt></ruby>を おしえて ください。`
+            },
+            {
+                key: `${prefix}payMethod`,
+                label: `【アルバイト ${n}つ目】<ruby>給料<rt>きゅうりょう</rt></ruby>は どうやって もらいますか？ えらんで ください。`,
+                type: "select",
+                options: ["ゆうちょ（JP）", "てわたし（手渡し）", "その他の銀行"]
+            },
+            {
+                key: `${prefix}payOtherBank`,
+                condition: (data) => data[`${prefix}payMethod`] === "その他の銀行",
+                label: `【アルバイト ${n}つ目】「その他の銀行」を えらんだ ひとに ききます。<ruby>銀行<rt>ぎんこう</rt></ruby>の なまえを おしえて ください。`
+            },
+            {
+                key: `${prefix}hoursPerWeek`,
+                label: `【アルバイト ${n}つ目】1<ruby>週間<rt>しゅうかん</rt></ruby>に なん<ruby>時間<rt>じかん</rt></ruby> はたらきますか？<br><small>れい: 20時間</small>`
+            },
+            {
+                key: `${prefix}hourlyWage`,
+                label: `【アルバイト ${n}つ目】1<ruby>時間<rt>じかん</rt></ruby>の <ruby>給料<rt>きゅうりょう</rt></ruby>（<ruby>時給<rt>じきゅう</rt></ruby>）は いくらですか？<br><small>れい: 1,100円</small>`
+            },
+            {
+                key: `${prefix}monthlyWage`,
+                label: `【アルバイト ${n}つ目】1か月の <ruby>給料<rt>きゅうりょう</rt></ruby>（<ruby>月給<rt>げっきゅう</rt></ruby>）は だいたい いくらですか？<br><small>れい: 80,000円</small>`
+            }
+        ];
+    }
+
+    // 奨学金と長期休暇（4回分）の質問定義
+    const tailQuestions = [
+        {
+            key: "hasScholarship",
+            label: "<ruby>奨学金<rt>しょうがくきん</rt></ruby>を もらっていますか？ えらんで ください。",
+            type: "select",
+            options: ["いいえ", "はい"]
+        },
+        {
+            key: "scholarshipName",
+            condition: (data) => data.hasScholarship === "はい",
+            label: "<ruby>奨学金<rt>しょうがくきん</rt></ruby>の なまえを おしえて ください。"
+        },
+        {
+            key: "scholarshipMonthlyAmount",
+            condition: (data) => data.hasScholarship === "はい",
+            label: "<ruby>奨学金<rt>しょうがくきん</rt></ruby>は 1か月に いくら もらいますか？<br><small>れい: 30,000円</small>"
+        }
+    ];
+
+    for (let i = 1; i <= 4; i++) {
+        tailQuestions.push(
+            {
+                key: `vacation${i}_startYear`,
+                label: `【<ruby>長期休暇<rt>ちょうききゅうか</rt></ruby> ${i}かい目（40時間 はたらける やすみ）】いつから ですか？【<ruby>年<rt>ねん</rt></ruby>】を すうじで かいて ください。<br><small>れい: 2025</small>`
+            },
+            {
+                key: `vacation${i}_startMonth`,
+                label: `【<ruby>長期休暇<rt>ちょうききゅうか</rt></ruby> ${i}かい目】いつから ですか？【<ruby>月<rt>がつ</rt></ruby>】を すうじで かいて ください。<br><small>れい: 8</small>`
+            },
+            {
+                key: `vacation${i}_startDay`,
+                label: `【<ruby>長期休暇<rt>ちょうききゅうか</rt></ruby> ${i}かい目】いつから ですか？【<ruby>日<rt>にち</rt></ruby>】を すうじで かいて ください。<br><small>れい: 1</small>`
+            },
+            {
+                key: `vacation${i}_endMonth`,
+                label: `【<ruby>長期休暇<rt>ちょうききゅうか</rt></ruby> ${i}かい目】いつまで ですか？おわる【<ruby>月<rt>がつ</rt></ruby>】を すうじで かいて ください。<br><small>れい: 8</small>`
+            },
+            {
+                key: `vacation${i}_endDay`,
+                label: `【<ruby>長期休暇<rt>ちょうききゅうか</rt></ruby> ${i}かい目】いつまで ですか？おわる【<ruby>日<rt>にち</rt></ruby>】を すうじで かいて ください。<br><small>れい: 31</small>`
+            }
+        );
+    }
+
+    // 現在の回答（parttimeCount）をもとに全体の質問リストを構築
+    function getAllQuestions(data) {
+        const rawCount = String(data.parttimeCount ?? "").trim()
+            .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+        const parsed = parseInt(rawCount, 10);
+        const count = Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 20) : 0;
+
+        const ptQuestions = [];
+        for (let i = 0; i < count; i++) {
+            ptQuestions.push(...buildParttimeQuestions(i));
+        }
+        return [...baseQuestions, ...ptQuestions, ...tailQuestions];
+    }
+
+    // 現在の回答状況に応じた有効な質問リストを返す
+    function getActiveQuestions(data = formData) {
+        return getAllQuestions(data).filter(q => typeof q.condition !== "function" || q.condition(data));
+    }
+
+    let currentStep = 0;
+    let formData = {};
+    let stepHistory = []; // { key: string, value: string } の履歴
+    let isBusy = false;
+
+    const STORAGE_KEYS = {
+        data: "visa_extra_form_data_v1",
+        step: "visa_extra_form_step_v1",
+        history: "visa_extra_form_history_v1"
+    };
+
+    window.onload = function() {
+        const savedData = localStorage.getItem(STORAGE_KEYS.data);
+        const savedStep = localStorage.getItem(STORAGE_KEYS.step);
+        const savedHistory = localStorage.getItem(STORAGE_KEYS.history);
+
+        if (savedData && savedStep) {
+            if (confirm("まえの つづきから はじめますか？")) {
+                try {
+                    formData = JSON.parse(savedData) || {};
+                    currentStep = parseInt(savedStep, 10) || 0;
+                    stepHistory = savedHistory ? (JSON.parse(savedHistory) || []) : [];
+                } catch (e) {
+                    formData = {};
+                    currentStep = 0;
+                    stepHistory = [];
+                }
+            }
+        }
+        showCurrentQuestion();
+    };
+
+    function appendMessage(text, sender, stepIdx) {
+        const chatBox = document.getElementById("chatBox");
+        const msgDiv = document.createElement("div");
+        msgDiv.className = `message ${sender}`;
+        msgDiv.innerHTML = text;
+        if (stepIdx !== undefined) msgDiv.dataset.step = stepIdx;
+        chatBox.appendChild(msgDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    function updateProgress() {
+        const allQ = getAllQuestions(formData);
+        const activeQ = getActiveQuestions(formData);
+        const total = activeQ.length;
+        const currentQ = allQ[currentStep];
+        const activeIdx = currentQ ? activeQ.findIndex(q => q.key === currentQ.key) : -1;
+
+        const answered = currentStep >= allQ.length
+            ? total
+            : Math.max(0, activeIdx);
+        const remain = Math.max(0, total - answered);
+
+        if (currentStep < allQ.length && activeIdx !== -1) {
+            document.getElementById("progressCount").innerText = `${activeIdx + 1} / ${total} もんめ`;
+        } else {
+            document.getElementById("progressCount").innerText = `${total} / ${total} おわり`;
+        }
+        document.getElementById("progressRemain").innerText = remain;
+        const pct = total > 0 ? Math.min(100, Math.round((answered / total) * 100)) : 0;
+        document.getElementById("progressFill").style.width = `${pct}%`;
+    }
+
+    function advanceToValidStep() {
+        let allQ = getAllQuestions(formData);
+        while (currentStep < allQ.length) {
+            const q = allQ[currentStep];
+            if (typeof q.condition === "function" && !q.condition(formData)) {
+                formData[q.key] = "";
+                currentStep++;
+                allQ = getAllQuestions(formData);
+            } else {
+                break;
+            }
+        }
+    }
+
+    function showCurrentQuestion() {
+        isBusy = false;
+        advanceToValidStep();
+        saveProgress();
+        updateProgress();
+
+        const allQ = getAllQuestions(formData);
+        if (currentStep < allQ.length) {
+            appendMessage(allQ[currentStep].label, "bot", currentStep);
+            setupInputType();
+        } else {
+            finishChat();
+        }
+    }
+
+    function setupInputType(prevValue) {
+        const inputArea = document.getElementById("inputArea");
+        const allQ = getAllQuestions(formData);
+        const q = allQ[currentStep];
+        if (!q) return;
+
+        const backBtn = stepHistory.length > 0
+            ? `<button type="button" class="back-btn" onclick="goBack()">← もどる</button>`
+            : `<span></span>`;
+        const skipBtn = `<button type="button" class="skip-btn" onclick="handleSkip()">わからないので スキップ</button>`;
+
+        if (q.type === "select") {
+            inputArea.innerHTML = `
+                <div class="input-row">
+                    <select id="userSelect">
+                        ${q.options.map(opt => `<option value="${escapeHtml(opt)}">${escapeHtml(opt)}</option>`).join("")}
+                    </select>
+                    <button type="button" onclick="handleSelectSend()">つぎへ</button>
+                </div>
+                <div class="action-row">
+                    ${backBtn}
+                    ${skipBtn}
+                </div>
+            `;
+            if (prevValue !== undefined && prevValue !== "") {
+                const sel = document.getElementById("userSelect");
+                if (sel) sel.value = prevValue;
+            }
+        } else {
+            inputArea.innerHTML = `
+                <div class="input-row">
+                    <input type="text" id="userInput" placeholder="ここに こたえを いれて ください..." autofocus onkeypress="if(event.key==='Enter')handleSend()">
+                    <button type="button" onclick="handleSend()">そうしん</button>
+                </div>
+                <div class="action-row">
+                    ${backBtn}
+                    ${skipBtn}
+                </div>
+            `;
+            const input = document.getElementById("userInput");
+            if (prevValue !== undefined && prevValue !== "") {
+                input.value = prevValue;
+            }
+            input.focus();
+        }
+    }
+
+    function handleSend() {
+        if (isBusy) return;
+        const input = document.getElementById("userInput");
+        if (!input || !input.value.trim()) return;
+
+        const val = input.value.trim();
+        appendMessage(escapeHtml(val), "user", currentStep);
+        saveAnswer(val);
+    }
+
+    function handleSelectSend() {
+        if (isBusy) return;
+        const select = document.getElementById("userSelect");
+        if (!select) return;
+
+        const val = select.value;
+        appendMessage(escapeHtml(val), "user", currentStep);
+        saveAnswer(val);
+    }
+
+    function handleSkip() {
+        const allQ = getAllQuestions(formData);
+        if (isBusy || currentStep >= allQ.length) return;
+        appendMessage(escapeHtml("（スキップ）"), "user", currentStep);
+        saveAnswer("");
+    }
+
+    function saveAnswer(val) {
+        isBusy = true;
+        const allQ = getAllQuestions(formData);
+        const q = allQ[currentStep];
+        formData[q.key] = val;
+        stepHistory.push({ step: currentStep, key: q.key });
+        currentStep++;
+
+        saveProgress();
+        setTimeout(showCurrentQuestion, 350);
+    }
+
+    function saveProgress() {
+        localStorage.setItem(STORAGE_KEYS.data, JSON.stringify(formData));
+        localStorage.setItem(STORAGE_KEYS.step, String(currentStep));
+        localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(stepHistory));
+    }
+
+    function goBack() {
+        if (isBusy || stepHistory.length === 0) return;
+        const last = stepHistory.pop();
+        const target = last.step;
+
+        document.querySelectorAll("#chatBox .message").forEach(function(el) {
+            if (el.dataset.step === undefined) return;
+            const s = parseInt(el.dataset.step, 10);
+            if (s > target || (s === target && el.classList.contains("user"))) {
+                el.remove();
+            }
+        });
+
+        currentStep = target;
+        saveProgress();
+        updateProgress();
+
+        const allQ = getAllQuestions(formData);
+        const targetQ = allQ[target];
+        if (targetQ && !document.querySelector(`#chatBox .message.bot[data-step="${target}"]`)) {
+            appendMessage(targetQ.label, "bot", target);
+        }
+
+        setupInputType(targetQ ? formData[targetQ.key] : "");
+    }
+
+    function finishChat() {
+        document.getElementById("inputArea").style.display = "none";
+        document.getElementById("status").innerText = "データを おくって います...";
+
+        appendMessage("おつかれさまでした！ すべての しつもんが おわりました。データを ほぞん（保存）しています...", "bot");
+
+        const GAS_URL = "https://script.google.com/macros/s/AKfycbyb_HtHg9G02jmog1imObbh94Wp9PJOU9kieQtYahy4Ve2TX2squ6bT1Ahry7pJcmlImw/exec";
+
+        fetch(GAS_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: {
+                "Content-Type": "text/plain;charset=utf-8"
+            },
+            body: JSON.stringify(formData)
+        })
+        .then(() => {
+            document.getElementById("status").innerText = "とうろく（登録）が かんりょう しました！";
+            appendMessage("✅ データを スプレッドシートに ほぞん しました！ ありがとうございました。", "bot");
+
+            let summary = "<div style='background:white; padding:10px; border-radius:8px; border:1px solid #ccc; font-size:0.85rem; max-height:220px; overflow-y:auto;'>";
+            summary += "<strong>【おくった ないようの かくにん】</strong><br>";
+            for (const key in formData) {
+                const dispVal = formData[key] === "" ? "（くうはく・スキップ）" : escapeHtml(formData[key]);
+                summary += `- ${escapeHtml(key)}: ${dispVal}<br>`;
+            }
+            summary += "</div>";
+            appendMessage(summary, "bot");
+
+            localStorage.removeItem(STORAGE_KEYS.data);
+            localStorage.removeItem(STORAGE_KEYS.step);
+            localStorage.removeItem(STORAGE_KEYS.history);
+        })
+        .catch(error => {
+            console.error("Error:", error);
+            document.getElementById("status").innerText = "エラーが おきました";
+            appendMessage("⚠️ データの そうしんに しっぱい しました。もういちど ためして ください。", "bot");
+        });
+    }
+</script>
+
+</body>
+</html>
