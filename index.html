@@ -331,7 +331,9 @@
             },
             {
                 key: `${prefix}hoursPerWeek`,
-                label: `【アルバイト ${n}つ目】1<ruby>週間<rt>しゅうかん</rt></ruby>に なん<ruby>時間<rt>じかん</rt></ruby> はたらきますか？<br><small>れい: 20時間</small>`
+                label: `【アルバイト ${n}つ目】1<ruby>週間<rt>しゅうかん</rt></ruby>に なん<ruby>時間<rt>じかん</rt></ruby> はたらきますか？ えらんで ください。`,
+                type: "select",
+                options: Array.from({ length: 28 }, (_, i) => `${i + 1}時間`)
             },
             {
                 key: `${prefix}hourlyWage`,
