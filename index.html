@@ -246,25 +246,25 @@
         // 1. 生活費・家族・家賃（①から移動）
         {
             key: "livingExpenseSelf",
-            label: "1か月の <ruby>生活費<rt>せいかつひ</rt></ruby>（自分で 支払う お金）は いくらですか？<br><small>れい: 80,000円</small>"
+            label: "1か月の <ruby>生活費<rt>せいかつひ</rt></ruby>（自分で 支払う お金）は いくらですか？<br><small>れい: 80,000</small>"
         },
         {
             key: "livingExpenseSupport",
-            label: "1か月の <ruby>生活費<rt>せいかつひ</rt></ruby>（仕送り：母国や家族から もらう お金）は いくらですか？<br><small>れい: 50,000円（ない場合は 0円）</small>"
+            label: "1か月で　母国や家族から もらう お金は いくらですか？<br><small>れい: 50,000（ない場合は 0）</small>"
         },
         {
             key: "livingFamily",
-            label: "いま いっしょに すんでいる <ruby>家族<rt>かぞく</rt></ruby>を おしえて ください。<br><small>※友だちは いれません。ひとりの ばあいは「なし」と かいて ください（れい: 父、母、兄）</small>"
+            label: "いま いっしょに すんでいる <ruby>家族<rt>かぞく</rt></ruby>を おしえて ください。<br><small>※友だちは いれません。ひとりの ばあいは「0」と かいて ください（れい: 父、母、兄）</small>"
         },
         {
             key: "rentSelf",
-            label: "アパートの <ruby>家賃<rt>やちん</rt></ruby>で、あなたが はらう <ruby>金額<rt>きんがく</rt></ruby>は いくらですか？<br><small>れい: 35,000円（ともだちと わける ばあいは あなたのぶん）</small>"
+            label: "アパートの <ruby>家賃<rt>やちん</rt></ruby>で、あなたが はらう <ruby>金額<rt>きんがく</rt></ruby>は いくらですか？<br><small>れい: 35,000（ともだちと わける ばあいは あなたのぶん）</small>"
         },
 
-        // 2. 母国から持ってきたお金（①から移動）
+        // 2. 母国から持ってきたお金
         {
             key: "moneyBrought",
-            label: "まえの ビザを もらってから、<ruby>母国<rt>ぼこく</rt></ruby>から 持ってきた お金（携行金額）は いくらですか？<br><small>れい: 300,000円（ない場合は 0円）</small>"
+            label: "まえの ビザを もらってから、<ruby>母国<rt>ぼこく</rt></ruby>から 持ってきた お金は いくらですか？<br><small>れい: 300,000（ない場合は 0）</small>"
         },
         {
             key: "moneyBroughtDate",
@@ -274,13 +274,13 @@
         {
             key: "moneyBroughtPerson",
             condition: (data) => hasPositiveMoney(data.moneyBrought),
-            label: "その お金を 持ってきた人物（本人または家族など）は だれですか？<br><small>れい: 本人、父 など</small>"
+            label: "その お金は だれがもってきましたか？<br><small>れい: 本人、父 など</small>"
         },
 
         // 3. 送金と送金日（BI列とAR列の両方に入る）
         {
             key: "moneySentAmount",
-            label: "いまの ビザを もらってから、<ruby>母国<rt>ぼこく</rt></ruby>の <ruby>家族<rt>かぞく</rt></ruby>などに おくって もらった おかねは いくらですか？<br><small>れい: 300,000円（ない ばあいは「0円」と かいて ください）</small>"
+            label: "いまの ビザを もらってから、<ruby>母国<rt>ぼこく</rt></ruby>の <ruby>家族<rt>かぞく</rt></ruby>などに おくって もらった おかねは いくらですか？<br><small>れい: 300,000（ない ばあいは「0」と かいて ください）</small>"
         },
         {
             key: "moneySentYear",
@@ -301,7 +301,9 @@
         // 4. アルバイト数（最大4つ）
         {
             key: "parttimeCount",
-            label: "いままでに した アルバイトの かいすう（<ruby>数<rt>かず</rt></ruby>）を すうじで おしえて ください（さいだい 4つまで）。<br><small>※2つ以上ある ばあいは、<strong>まえに していた アルバイトから</strong> じゅんばんに おしえて ください（<strong>さいごが いまの アルバイト</strong>）。<br>れい: 0、1、2、3、4（していない ばあいは「0」）</small>"
+            label: "いままでに した アルバイトの かいすう（<ruby>数<rt>かず</rt></ruby>）を えらんで ください。<br><small>※2つ以上ある ばあいは、<strong>まえに していた アルバイトから</strong> じゅんばんに おしえて ください（<strong>さいごが いまの アルバイト</strong>）。</small>",
+            type: "select",
+            options: ["0", "1", "2", "3", "4"]
         }
     ];
 
@@ -374,11 +376,11 @@
             },
             {
                 key: `${prefix}hourlyWage`,
-                label: `${tag}1<ruby>時間<rt>じかん</rt></ruby>の <ruby>給料<rt>きゅうりょう</rt></ruby>（<ruby>時給<rt>じきゅう</rt></ruby>）は いくらですか？<br><small>れい: 1,100円</small>`
+                label: `${tag}1<ruby>時間<rt>じかん</rt></ruby>の <ruby>給料<rt>きゅうりょう</rt></ruby>（<ruby>時給<rt>じきゅう</rt></ruby>）は いくらですか？<br><small>れい: 1,100</small>`
             },
             {
                 key: `${prefix}monthlyWage`,
-                label: `${tag}1か月の <ruby>給料<rt>きゅうりょう</rt></ruby>（<ruby>月給<rt>げっきゅう</rt></ruby>）は だいたい いくらですか？<br><small>れい: 80,000円</small>`
+                label: `${tag}1か月の <ruby>給料<rt>きゅうりょう</rt></ruby>（<ruby>月給<rt>げっきゅう</rt></ruby>）は だいたい いくらですか？<br><small>れい: 80,000</small>`
             }
         );
 
@@ -401,7 +403,7 @@
         {
             key: "scholarshipMonthlyAmount",
             condition: (data) => data.hasScholarship === "はい",
-            label: "<ruby>奨学金<rt>しょうがくきん</rt></ruby>は 1か月に いくら もらいますか？<br><small>れい: 30,000円</small>"
+            label: "<ruby>奨学金<rt>しょうがくきん</rt></ruby>は 1か月に いくら もらいますか？<br><small>れい: 30,000</small>"
         }
     ];
 
