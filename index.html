@@ -325,11 +325,20 @@
         ];
 
         // 現在のアルバイト（最後に答えるもの）だけ仕事内容を聞く（AY列用）
+        // 現在のアルバイト（最後に答えるもの）だけ仕事内容と業種を聞く
         if (isLast) {
-            list.push({
-                key: "parttimeJobDetail",
-                label: `${tag}いまの アルバイトの <ruby>仕事内容<rt>しごとないよう</rt></ruby>を おしえて ください。<br><small>れい: レストランでの調理・接客、清掃 など</small>`
-            });
+            list.push(
+                {
+                    key: "parttimeJobCategory",
+                    label: `${tag}いまの アルバイトは つぎの なかで どれですか？ えらんで ください。<br><small>・製造（せいぞう）：工場（こうじょう）などで ものを 作る 仕事<br>・商業（しょうぎょう）：店（みせ）などで ものを 売（う）る 仕事<br>・教育（きょういく）：学校（がっこう）などで 教（おし）える 仕事<br>・その他（そのた）：その ほかの 仕事</small>`,
+                    type: "select",
+                    options: ["製造", "商業", "教育", "その他"]
+                },
+                {
+                    key: "parttimeJobDetail",
+                    label: `${tag}いまの アルバイトの <ruby>仕事内容<rt>しごとないよう</rt></ruby>を おしえて ください。<br><small>れい: レストランでの調理・接客、清掃 など</small>`
+                }
+            );
         }
 
         list.push(
@@ -666,6 +675,7 @@
             payload.parttimeIncomeMonth = payload[`${p}monthlyWage`] ?? "";
         } else {
             // アルバイトが0のときは空欄
+            payload.parttimeJobCategory = "";
             payload.parttimeJobDetail = "";
             payload.parttimeCompanyName = "";
             payload.parttimeAdress = "";
