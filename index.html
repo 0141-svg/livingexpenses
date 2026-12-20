@@ -221,9 +221,9 @@
         return Math.min(parsed, MAX_PARTTIME_COUNT);
     }
 
-    // 送金があったかどうかを判定（0, 0円, ０, ０円, なし, 空白 以外なら true）
-    function hasMoneySent(data) {
-        const raw = String(data.moneySentAmount ?? "").trim();
+    // 金額があるかどうかを判定（0, 0円, ０, ０円, なし, 空白 以外なら true）
+    function hasPositiveMoney(rawVal) {
+        const raw = String(rawVal ?? "").trim();
         if (!raw) return false;
         const normalized = toHalfWidthDigits(raw)
             .replace(/[,、\s]/g, "")
@@ -243,10 +243,14 @@
             label: "あなたの なまえを アルファベット（えいご ひょうき）で おしえて ください。<br><small>れい: TANAKA TARO</small>"
         },
 
-        // 1. 学費・家族・家賃
+        // 1. 生活費・家族・家賃（①から移動）
         {
-            key: "tuitionOneYear",
-            label: "<ruby>日本語学校<rt>にほんごがっこう</rt></ruby>の 1<ruby>年間<rt>ねんかん</rt></ruby>の <ruby>学費<rt>がくひ</rt></ruby>は いくらですか？<br><small>れい: 750,000円</small>"
+            key: "livingExpenseSelf",
+            label: "1か月の <ruby>生活費<rt>せいかつひ</rt></ruby>（自分で 支払う お金）は いくらですか？<br><small>れい: 80,000円</small>"
+        },
+        {
+            key: "livingExpenseSupport",
+            label: "1か月の <ruby>生活費<rt>せいかつひ</rt></ruby>（仕送り：母国や家族から もらう お金）は いくらですか？<br><small>れい: 50,000円（ない場合は 0円）</small>"
         },
         {
             key: "livingFamily",
@@ -257,96 +261,131 @@
             label: "アパートの <ruby>家賃<rt>やちん</rt></ruby>で、あなたが はらう <ruby>金額<rt>きんがく</rt></ruby>は いくらですか？<br><small>れい: 35,000円（ともだちと わける ばあいは あなたのぶん）</small>"
         },
 
-        // 2. 送金と送金日
+        // 2. 母国から持ってきたお金（①から移動）
+        {
+            key: "moneyBrought",
+            label: "まえの ビザを もらってから、<ruby>母国<rt>ぼこく</rt></ruby>から 持ってきた お金（携行金額）は いくらですか？<br><small>れい: 300,000円（ない場合は 0円）</small>"
+        },
+        {
+            key: "moneyBroughtDate",
+            condition: (data) => hasPositiveMoney(data.moneyBrought),
+            label: "その お金は、いつ 日本に 持ってきましたか？<br><small>れい: 2024年3月12日、2025/4/8 など</small>"
+        },
+        {
+            key: "moneyBroughtPerson",
+            condition: (data) => hasPositiveMoney(data.moneyBrought),
+            label: "その お金を 持ってきた人物（本人または家族など）は だれですか？<br><small>れい: 本人、父 など</small>"
+        },
+
+        // 3. 送金と送金日（BI列とAR列の両方に入る）
         {
             key: "moneySentAmount",
             label: "いまの ビザを もらってから、<ruby>母国<rt>ぼこく</rt></ruby>の <ruby>家族<rt>かぞく</rt></ruby>などに おくって もらった おかねは いくらですか？<br><small>れい: 300,000円（ない ばあいは「0円」と かいて ください）</small>"
         },
         {
             key: "moneySentYear",
-            condition: hasMoneySent,
+            condition: (data) => hasPositiveMoney(data.moneySentAmount),
             label: "おかねを おくって もらったのは、なん<ruby>年<rt>ねん</rt></ruby> ですか？<br><small>れい: 2025</small>"
         },
         {
             key: "moneySentMonth",
-            condition: hasMoneySent,
+            condition: (data) => hasPositiveMoney(data.moneySentAmount),
             label: "おかねを おくって もらったのは、なん<ruby>月<rt>がつ</rt></ruby> ですか？<br><small>れい: 4</small>"
         },
         {
             key: "moneySentDay",
-            condition: hasMoneySent,
+            condition: (data) => hasPositiveMoney(data.moneySentAmount),
             label: "おかねを おくって もらったのは、なん<ruby>日<rt>にち</rt></ruby> ですか？<br><small>れい: 15</small>"
         },
 
-        // 3. アルバイト数（最大4つ）
+        // 4. アルバイト数（最大4つ）
         {
             key: "parttimeCount",
-            label: "いままでに した アルバイトの かいすう（<ruby>数<rt>かず</rt></ruby>）を すうじで おしえて ください（さいだい 4つまで）。<br><small>れい: 0、1、2、3、4（していない ばあいは「0」）</small>"
+            label: "いままでに した アルバイトの かいすう（<ruby>数<rt>かず</rt></ruby>）を すうじで おしえて ください（さいだい 4つまで）。<br><small>※2つ以上ある ばあいは、<strong>まえに していた アルバイトから</strong> じゅんばんに おしえて ください（<strong>さいごが いまの アルバイト</strong>）。<br>れい: 0、1、2、3、4（していない ばあいは「0」）</small>"
         }
     ];
 
-    // アルバイトの質問を index (0〜3) ごとに生成
-    function buildParttimeQuestions(index) {
+    // アルバイトの質問を index (0〜count-1) ごとに生成
+    // 最後（index === totalCount - 1）のみ、現在のアルバイトとして仕事内容（parttimeJobDetail）を質問
+    function buildParttimeQuestions(index, totalCount) {
         const n = index + 1;
+        const isLast = (index === totalCount - 1);
         const prefix = `parttime_${n}_`;
-        return [
+        const tag = isLast && totalCount > 1
+            ? `【アルバイト ${n}つ目（いまの アルバイト）】`
+            : `【アルバイト ${n}つ目】`;
+
+        const list = [
             {
                 key: `${prefix}companyName`,
-                label: `【アルバイト ${n}つ目】<ruby>会社<rt>かいしゃ</rt></ruby>の なまえ（または お店の なまえ）を おしえて ください。`
-            },
+                label: `${tag}<ruby>会社<rt>かいしゃ</rt></ruby>の なまえ（または お店の なまえ）を おしえて ください。`
+            }
+        ];
+
+        // 現在のアルバイト（最後に答えるもの）だけ仕事内容を聞く（AY列用）
+        if (isLast) {
+            list.push({
+                key: "parttimeJobDetail",
+                label: `${tag}いまの アルバイトの <ruby>仕事内容<rt>しごとないよう</rt></ruby>を おしえて ください。<br><small>れい: レストランでの調理・接客、清掃 など</small>`
+            });
+        }
+
+        list.push(
             {
                 key: `${prefix}startYear`,
-                label: `【アルバイト ${n}つ目】いつから はじめましたか？【<ruby>年<rt>ねん</rt></ruby>】を すうじで かいて ください。<br><small>れい: 2024</small>`
+                label: `${tag}いつから はじめましたか？【<ruby>年<rt>ねん</rt></ruby>】を すうじで かいて ください。<br><small>れい: 2024</small>`
             },
             {
                 key: `${prefix}startMonth`,
-                label: `【アルバイト ${n}つ目】いつから はじめましたか？【<ruby>月<rt>がつ</rt></ruby>】を すうじで かいて ください。<br><small>れい: 5</small>`
+                label: `${tag}いつから はじめましたか？【<ruby>月<rt>がつ</rt></ruby>】を すうじで かいて ください。<br><small>れい: 5</small>`
             },
             {
                 key: `${prefix}startDay`,
-                label: `【アルバイト ${n}つ目】いつから はじめましたか？【<ruby>日<rt>にち</rt></ruby>】を すうじで かいて ください。<br><small>れい: 10</small>`
+                label: `${tag}いつから はじめましたか？【<ruby>日<rt>にち</rt></ruby>】を すうじで かいて ください。<br><small>れい: 10</small>`
             },
             {
                 key: `${prefix}endYearMonth`,
-                label: `【アルバイト ${n}つ目】いつまで はたらきましたか？（または いまも はたらいていますか？）<br><small>れい: 2025年3月、いまも はたらいている</small>`
+                label: `${tag}いつまで はたらきましたか？（または いまも はたらいていますか？）<br><small>れい: 2025年3月、いまも はたらいている</small>`
             },
             {
                 key: `${prefix}address`,
-                label: `【アルバイト ${n}つ目】はたらく ばしょの <ruby>住所<rt>じゅうしょ</rt></ruby>を おしえて ください。`
+                label: `${tag}はたらく ばしょの <ruby>住所<rt>じゅうしょ</rt></ruby>を おしえて ください。`
             },
             {
                 key: `${prefix}phone`,
-                label: `【アルバイト ${n}つ目】はたらく ばしょの <ruby>電話番号<rt>でんわばんごう</rt></ruby>を おしえて ください。`
+                label: `${tag}はたらく ばしょの <ruby>電話番号<rt>でんわばんごう</rt></ruby>を おしえて ください。`
             },
             {
                 key: `${prefix}payMethod`,
-                label: `【アルバイト ${n}つ目】<ruby>給料<rt>きゅうりょう</rt></ruby>は どうやって もらいますか？ えらんで ください。`,
+                label: `${tag}<ruby>給料<rt>きゅうりょう</rt></ruby>は どうやって もらいますか？ えらんで ください。`,
                 type: "select",
                 options: ["ゆうちょ（JP）", "てわたし（手渡し）", "その他の銀行"]
             },
             {
                 key: `${prefix}payOtherBank`,
                 condition: (data) => data[`${prefix}payMethod`] === "その他の銀行",
-                label: `【アルバイト ${n}つ目】「その他の銀行」を えらんだ ひとに ききます。<ruby>銀行<rt>ぎんこう</rt></ruby>の なまえを おしえて ください。`
+                label: `${tag}「その他の銀行」を えらんだ ひとに ききます。<ruby>銀行<rt>ぎんこう</rt></ruby>の なまえを おしえて ください。`
             },
             {
                 key: `${prefix}hoursPerWeek`,
-                label: `【アルバイト ${n}つ目】1<ruby>週間<rt>しゅうかん</rt></ruby>に なん<ruby>時間<rt>じかん</rt></ruby> はたらきますか？ えらんで ください。`,
+                label: `${tag}1<ruby>週間<rt>しゅうかん</rt></ruby>に なん<ruby>時間<rt>じかん</rt></ruby> はたらきますか？ えらんで ください。`,
                 type: "select",
                 options: Array.from({ length: 28 }, (_, i) => `${i + 1}時間`)
             },
             {
                 key: `${prefix}hourlyWage`,
-                label: `【アルバイト ${n}つ目】1<ruby>時間<rt>じかん</rt></ruby>の <ruby>給料<rt>きゅうりょう</rt></ruby>（<ruby>時給<rt>じきゅう</rt></ruby>）は いくらですか？<br><small>れい: 1,100円</small>`
+                label: `${tag}1<ruby>時間<rt>じかん</rt></ruby>の <ruby>給料<rt>きゅうりょう</rt></ruby>（<ruby>時給<rt>じきゅう</rt></ruby>）は いくらですか？<br><small>れい: 1,100円</small>`
             },
             {
                 key: `${prefix}monthlyWage`,
-                label: `【アルバイト ${n}つ目】1か月の <ruby>給料<rt>きゅうりょう</rt></ruby>（<ruby>月給<rt>げっきゅう</rt></ruby>）は だいたい いくらですか？<br><small>れい: 80,000円</small>`
+                label: `${tag}1か月の <ruby>給料<rt>きゅうりょう</rt></ruby>（<ruby>月給<rt>げっきゅう</rt></ruby>）は だいたい いくらですか？<br><small>れい: 80,000円</small>`
             }
-        ];
+        );
+
+        return list;
     }
 
-    // 奨学金と長期休暇（4回分）の質問定義
+    // 奨学金の質問定義（長期休暇は①へ移動済み）
     const tailQuestions = [
         {
             key: "hasScholarship",
@@ -366,55 +405,28 @@
         }
     ];
 
-    for (let i = 1; i <= 4; i++) {
-        tailQuestions.push(
-            {
-                key: `vacation${i}_startYear`,
-                label: `【<ruby>長期休暇<rt>ちょうききゅうか</rt></ruby> ${i}かい目（40時間 はたらける やすみ）】いつから ですか？【<ruby>年<rt>ねん</rt></ruby>】を すうじで かいて ください。<br><small>れい: 2025</small>`
-            },
-            {
-                key: `vacation${i}_startMonth`,
-                label: `【<ruby>長期休暇<rt>ちょうききゅうか</rt></ruby> ${i}かい目】いつから ですか？【<ruby>月<rt>がつ</rt></ruby>】を すうじで かいて ください。<br><small>れい: 8</small>`
-            },
-            {
-                key: `vacation${i}_startDay`,
-                label: `【<ruby>長期休暇<rt>ちょうききゅうか</rt></ruby> ${i}かい目】いつから ですか？【<ruby>日<rt>にち</rt></ruby>】を すうじで かいて ください。<br><small>れい: 1</small>`
-            },
-            {
-                key: `vacation${i}_endMonth`,
-                label: `【<ruby>長期休暇<rt>ちょうききゅうか</rt></ruby> ${i}かい目】いつまで ですか？おわる【<ruby>月<rt>がつ</rt></ruby>】を すうじで かいて ください。<br><small>れい: 8</small>`
-            },
-            {
-                key: `vacation${i}_endDay`,
-                label: `【<ruby>長期休暇<rt>ちょうききゅうか</rt></ruby> ${i}かい目】いつまで ですか？おわる【<ruby>日<rt>にち</rt></ruby>】を すうじで かいて ください。<br><small>れい: 31</small>`
-            }
-        );
-    }
-
-    // 現在の回答（parttimeCount：最大4）をもとに全体の質問リストを構築
     function getAllQuestions(data) {
         const count = getParttimeCount(data);
         const ptQuestions = [];
         for (let i = 0; i < count; i++) {
-            ptQuestions.push(...buildParttimeQuestions(i));
+            ptQuestions.push(...buildParttimeQuestions(i, count));
         }
         return [...baseQuestions, ...ptQuestions, ...tailQuestions];
     }
 
-    // 現在の回答状況に応じた有効な質問リストを返す
     function getActiveQuestions(data = formData) {
         return getAllQuestions(data).filter(q => typeof q.condition !== "function" || q.condition(data));
     }
 
     let currentStep = 0;
     let formData = {};
-    let stepHistory = []; // { step, key } の履歴
+    let stepHistory = [];
     let isBusy = false;
 
     const STORAGE_KEYS = {
-        data: "visa_extra_form_data_v3",
-        step: "visa_extra_form_step_v3",
-        history: "visa_extra_form_history_v3"
+        data: "visa_extra_form_data_v4",
+        step: "visa_extra_form_step_v4",
+        history: "visa_extra_form_history_v4"
     };
 
     window.onload = function() {
@@ -561,7 +573,6 @@
         const allQ = getAllQuestions(formData);
         const q = allQ[currentStep];
 
-        // アルバイト数は最大4つまでに制限
         if (q && q.key === "parttimeCount") {
             const normalized = toHalfWidthDigits(val).trim();
             const parsed = parseInt(normalized, 10);
@@ -635,12 +646,42 @@
         setupInputType(targetQ ? formData[targetQ.key] : "");
     }
 
+    // 送信前に AR列(moneySent) と AY〜BD列 を自動コピーしてペイロードを作成
+    function buildPayload() {
+        const payload = { ...formData };
+
+        // BI列(moneySentAmount) の値を AR列(moneySent) にも入れる
+        payload.moneySent = payload.moneySentAmount ?? "";
+
+        // 最後に答えたアルバイト（現在のアルバイト）の情報を AZ〜BD列 に入れる
+        const count = getParttimeCount(payload);
+        if (count >= 1) {
+            const p = `parttime_${count}_`;
+            payload.parttimeCompanyName = payload[`${p}companyName`] ?? "";
+            payload.parttimeAdress = payload[`${p}address`] ?? "";
+            payload.parttimePhone = payload[`${p}phone`] ?? "";
+            payload.parttimeHoursWeek = payload[`${p}hoursPerWeek`] ?? "";
+            payload.parttimeIncomeMonth = payload[`${p}monthlyWage`] ?? "";
+        } else {
+            // アルバイトが0のときは空欄
+            payload.parttimeJobDetail = "";
+            payload.parttimeCompanyName = "";
+            payload.parttimeAdress = "";
+            payload.parttimePhone = "";
+            payload.parttimeHoursWeek = "";
+            payload.parttimeIncomeMonth = "";
+        }
+
+        return payload;
+    }
+
     function finishChat() {
         document.getElementById("inputArea").style.display = "none";
         document.getElementById("status").innerText = "データを おくって います...";
 
         appendMessage("おつかれさまでした！ すべての しつもんが おわりました。データを ほぞん（保存）しています...", "bot");
 
+        const payload = buildPayload();
         const GAS_URL = "https://script.google.com/macros/s/AKfycbygpE0LDm9j2ZuB0jRozakUXo2WCm3UK9t6av0_SwHYLaQZNK0pjYGD6E7RD6-hY_gM4w/exec";
 
         fetch(GAS_URL, {
@@ -649,7 +690,7 @@
             headers: {
                 "Content-Type": "text/plain;charset=utf-8"
             },
-            body: JSON.stringify(formData)
+            body: JSON.stringify(payload)
         })
         .then(() => {
             document.getElementById("status").innerText = "とうろく（登録）が かんりょう しました！";
@@ -657,8 +698,8 @@
 
             let summary = "<div style='background:white; padding:10px; border-radius:8px; border:1px solid #ccc; font-size:0.85rem; max-height:220px; overflow-y:auto;'>";
             summary += "<strong>【おくった ないようの かくにん】</strong><br>";
-            for (const key in formData) {
-                const dispVal = formData[key] === "" ? "（くうはく・スキップ）" : escapeHtml(formData[key]);
+            for (const key in payload) {
+                const dispVal = payload[key] === "" ? "（くうはく・スキップ）" : escapeHtml(payload[key]);
                 summary += `- ${escapeHtml(key)}: ${dispVal}<br>`;
             }
             summary += "</div>";
