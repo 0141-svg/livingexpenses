@@ -381,7 +381,7 @@
                 key: `${prefix}hoursPerWeek`,
                 label: `${tag}1<ruby>週間<rt>しゅうかん</rt></ruby>に なん<ruby>時間<rt>じかん</rt></ruby> はたらきますか？ えらんで ください。`,
                 type: "select",
-                options: Array.from({ length: 28 }, (_, i) => `${i + 1}時間`)
+                options: Array.from({ length: 28 }, (_, i) => String(i + 1))
             },
             {
                 key: `${prefix}hourlyWage`,
